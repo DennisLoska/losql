@@ -35,6 +35,8 @@ bun run release:check  # Verify version consistency and CHANGELOG.md entry
 
 GitHub Issues on [`DennisLoska/losql`](https://github.com/DennisLoska/losql) is the sole issue and backlog tracker. Linear is not used and is retired: do not create Linear tickets, invoke `linear_*` tools, or invent external ticket keys. Manage issues with `gh issue` (or GitHub issue MCP tools when configured).
 
+Security exception: never file an undisclosed security vulnerability as a public GitHub Issue. Report it privately as described in [`SECURITY.md`](SECURITY.md), typically through GitHub Private Vulnerability Reporting on this repository.
+
 ### PR titles
 
 Use `type(scope): short imperative title`, for example `feat(structure): add relation picker` or `fix(landing): correct install command`.
@@ -55,6 +57,7 @@ Deferred or follow-up work may be listed under `## Backlog` in the PR descriptio
 - Label every deferred issue with `backlog`, plus `bug`, `enhancement`, or `documentation` as appropriate.
 - Include concrete `file:line` references, a clear problem or scope statement, and a link back to the originating PR (`Deferred from PR #<n>`).
 - Check existing open issues first so duplicates are consolidated instead of re-created.
+- Security exception: an undisclosed security vulnerability never goes in a public `## Backlog` entry or a public GitHub Issue. Report it privately per [`SECURITY.md`](SECURITY.md) (GitHub Private Vulnerability Reporting) and keep the public PR body free of exploit detail.
 
 ### Backlog hygiene
 
