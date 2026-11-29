@@ -1,8 +1,3 @@
-# Ideas
+# Backlog
 
-Done in v0.2: the agent on Claude Code, Codex, OpenCode or Antigravity, SQLite and Postgres, themes with a transparent mode, the Table, JSON and Record result views, onboarding, `:q` from anywhere, `/` search.
-
-- LSP integration for the editor
-- Inline edits in the Record view that generate `update` statements
-- Export a Result to a file
-- Run SQLite statements in a worker so they can be cancelled
+Deferred work and roadmap ideas are tracked in [GitHub Issues](https://github.com/DennisLoska/losql/issues?q=is%3Aissue+is%3Aopen+label%3Abacklog) under the `backlog` label.

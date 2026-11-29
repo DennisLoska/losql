@@ -11,3 +11,9 @@
 - [ ] `bun run typecheck`
 - [ ] `bun run test`
 - [ ] `bun run build`
+
+## Backlog
+
+<!-- Optional. Deferred or follow-up items. Anything listed here must also be filed as a GitHub Issue labeled `backlog` upon merge (or earlier when opening this PR), with file:line references and `Deferred from PR #<n>`. -->
+
+- 
