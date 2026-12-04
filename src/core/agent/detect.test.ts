@@ -45,21 +45,33 @@ test("listModels", async () => {
   expect(await listModels(PROVIDERS.opencode, "/elsewhere/opencode", exec)).toEqual(["default"]);
 });
 
-test("the version call gets the reduced environment of a turn, without database credentials", async () => {
+test("the version call gets the reduced environment of a turn, without database credentials or provider API keys", async () => {
   const envs: (Record<string, string | undefined> | undefined)[] = [];
   await detectProviders({
     which: (bin) => (bin === "claude" ? "/bin/claude" : null),
     exec: async (req) => { envs.push(req.env); return ok("2.1.322\n"); },
-    env: { PGPASSWORD: "secret", DATABASE_URL: "postgres://u:secret@h/db", PATH: "/usr/bin:/bin" },
+    env: {
+      PGPASSWORD: "secret",
+      DATABASE_URL: "postgres://u:secret@h/db",
+      ANTHROPIC_API_KEY: "sk-ant",
+      OPENAI_API_KEY: "sk-oa",
+      PATH: "/usr/bin:/bin",
+    },
   });
   expect(envs).toHaveLength(1);
   expect(envs[0]).toEqual({ PATH: "/usr/bin:/bin" });
 });
 
-test("the models call gets the reduced environment of a turn, without database credentials", async () => {
+test("the models call gets the reduced environment of a turn, without database credentials or provider API keys", async () => {
   const envs: (Record<string, string | undefined> | undefined)[] = [];
   const exec: Exec = async (req) => { envs.push(req.env); return ok("a/one\n"); };
-  const env = { PGPASSWORD: "secret", DATABASE_URL: "postgres://u:secret@h/db", PATH: "/usr/bin:/bin" };
+  const env = {
+    PGPASSWORD: "secret",
+    DATABASE_URL: "postgres://u:secret@h/db",
+    OPENROUTER_API_KEY: "or-key",
+    GEMINI_API_KEY: "gem-key",
+    PATH: "/usr/bin:/bin",
+  };
   expect(await listModels(PROVIDERS.opencode, "/bin/opencode", exec, env)).toEqual(["default", "a/one"]);
   expect(envs).toEqual([{ PATH: "/usr/bin:/bin" }]);
 });

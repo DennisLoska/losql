@@ -309,7 +309,7 @@ describe("runProvider", () => {
     expect(passedEnv).not.toBe(inputEnv);
   });
 
-  test("the child strips POSTGRES*, MYSQL*, MARIADB*, PG_*, *_DATABASE_URL and case variants while keeping provider keys", async () => {
+  test("the child strips database credentials and vendor API-billing vars (including case variants) while keeping shell and OAuth session vars", async () => {
     const { exec, requests } = replay("claude.success.ndjson");
     const inputEnv: Record<string, string | undefined> = {
       POSTGRES_URL: "postgres://x",
@@ -319,10 +319,51 @@ describe("runProvider", () => {
       MYSQL_PWD: "secret",
       MARIADB_HOST: "db.local",
       APP_DATABASE_URL: "postgres://app",
+      // Vendor API keys, tokens, base URLs, and cloud-billing switches (plus case variants)
       ANTHROPIC_API_KEY: "sk-ant",
+      anthropic_api_key: "sk-ant-lower",
+      ANTHROPIC_AUTH_TOKEN: "tok-ant",
+      Anthropic_Auth_Token: "tok-ant-mixed",
+      ANTHROPIC_BASE_URL: "https://proxy.example/anthropic",
+      ANTHROPIC_CUSTOM_HEADERS: "x-api-key: secret",
+      ANTHROPIC_FOUNDRY_API_KEY: "foundry-key",
+      CLAUDE_CODE_USE_BEDROCK: "1",
+      CLAUDE_CODE_USE_VERTEX: "1",
+      CLAUDE_CODE_USE_FOUNDRY: "1",
       OPENAI_API_KEY: "sk-oa",
+      openai_api_key: "sk-oa-lower",
+      OPENAI_BASE_URL: "https://proxy.example/openai",
+      OPENAI_API_BASE: "https://legacy.example/openai",
+      OPENAI_ORG_ID: "org-123",
+      OPENAI_PROJECT: "proj-123",
+      CODEX_API_KEY: "sk-codex",
+      codex_api_key: "sk-codex-lower",
+      AZURE_OPENAI_API_KEY: "az-key",
+      AZURE_OPENAI_ENDPOINT: "https://example.openai.azure.com",
+      GEMINI_API_KEY: "gem-key",
+      gemini_api_key: "gem-key-lower",
+      GEMINI_BASE_URL: "https://proxy.example/gemini",
+      GOOGLE_API_KEY: "goog-key",
+      GOOGLE_GENERATIVE_AI_API_KEY: "ggai-key",
+      GOOGLE_GEMINI_BASE_URL: "https://proxy.example/google-gemini",
+      GOOGLE_GENAI_USE_VERTEXAI: "true",
+      OPENROUTER_API_KEY: "or-key",
+      openrouter_api_key: "or-key-lower",
+      OPENROUTER_BASE_URL: "https://proxy.example/openrouter",
+      OPENCODE_API_KEY: "oc-key",
+      DEEPSEEK_API_KEY: "ds-key",
+      AWS_BEARER_TOKEN_BEDROCK: "bedrock-tok",
+      REPLICATE_API_TOKEN: "r8-tok",
+      API_KEY: "generic-key",
+      // Shell, keyring, and OAuth/subscription session vars that must remain intact
       PATH: "/usr/bin",
       HOME: "/home/u",
+      XDG_CONFIG_HOME: "/home/u/.config",
+      CLAUDE_CODE_OAUTH_TOKEN: "oauth-token",
+      CLAUDE_CONFIG_DIR: "/home/u/.claude",
+      CODEX_HOME: "/home/u/.codex",
+      OPENCODE_CONFIG_DIR: "/home/u/.config/opencode",
+      GOOGLE_CLOUD_PROJECT: "workspace-proj",
       PGP_KEY: "keep-me",
     };
 
@@ -333,13 +374,49 @@ describe("runProvider", () => {
     );
 
     expect(requests[0]!.env).toEqual({
-      ANTHROPIC_API_KEY: "sk-ant",
-      OPENAI_API_KEY: "sk-oa",
       PATH: "/usr/bin",
       HOME: "/home/u",
+      XDG_CONFIG_HOME: "/home/u/.config",
+      CLAUDE_CODE_OAUTH_TOKEN: "oauth-token",
+      CLAUDE_CONFIG_DIR: "/home/u/.claude",
+      CODEX_HOME: "/home/u/.codex",
+      OPENCODE_CONFIG_DIR: "/home/u/.config/opencode",
+      GOOGLE_CLOUD_PROJECT: "workspace-proj",
       PGP_KEY: "keep-me",
     });
   });
+
+  test.each(["claude", "codex", "opencode", "antigravity"] as const)(
+    "%s never receives vendor API-key env vars when spawned",
+    async (id) => {
+      const { exec, requests } = replay(`${id}.success.ndjson`);
+      await runProvider(
+        PROVIDERS[id],
+        { prompt: "P", system: "S" },
+        {
+          exec,
+          binPath: `/bin/${id}`,
+          env: {
+            PATH: "/usr/bin",
+            HOME: "/home/u",
+            ANTHROPIC_API_KEY: "sk-ant",
+            ANTHROPIC_AUTH_TOKEN: "tok-ant",
+            OPENAI_API_KEY: "sk-oa",
+            CODEX_API_KEY: "sk-codex",
+            GEMINI_API_KEY: "gem-key",
+            GOOGLE_API_KEY: "goog-key",
+            GOOGLE_GENERATIVE_AI_API_KEY: "ggai-key",
+            OPENROUTER_API_KEY: "or-key",
+          },
+        },
+      );
+
+      expect(requests[0]!.env).toEqual({
+        PATH: "/usr/bin",
+        HOME: "/home/u",
+      });
+    },
+  );
 
   test("temporary working directory is removed after runProvider settles on every path, and timeoutMs and signal reach exec", async () => {
     // 1. Success path, verifying timeoutMs and signal reach exec

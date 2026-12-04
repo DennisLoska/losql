@@ -37,6 +37,43 @@ export function classifyProviderError(message: string): ProviderErrorKind {
 const PG_LETTERS_ENV_REGEX = /^PG[A-Z]+$/;
 const LOSQL_URL_ENV_REGEX = /^LOSQL_.*_URL$/;
 
+/**
+ * Vendor API-billing, bearer-token, and custom API endpoint variables that can divert a Provider
+ * CLI (`claude`, `codex`, `opencode`, `antigravity`) away from its logged-in OAuth/subscription
+ * session onto pay-per-token API billing or a custom proxy. OAuth/session and CLI config variables
+ * (such as `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`,
+ * and `GOOGLE_CLOUD_PROJECT`) are deliberately kept.
+ */
+const PROVIDER_API_BILLING_ENV_NAMES = new Set<string>([
+  // Anthropic / Claude Code
+  "ANTHROPIC_AUTH_TOKEN",
+  "ANTHROPIC_BASE_URL",
+  "ANTHROPIC_CUSTOM_HEADERS",
+  "ANTHROPIC_BEDROCK_BASE_URL",
+  "ANTHROPIC_VERTEX_BASE_URL",
+  "ANTHROPIC_FOUNDRY_BASE_URL",
+  "ANTHROPIC_FOUNDRY_RESOURCE",
+  "CLAUDE_CODE_USE_BEDROCK",
+  "CLAUDE_CODE_USE_VERTEX",
+  "CLAUDE_CODE_USE_FOUNDRY",
+  // OpenAI / Codex
+  "OPENAI_BASE_URL",
+  "OPENAI_API_BASE",
+  "OPENAI_ORG_ID",
+  "OPENAI_ORGANIZATION",
+  "OPENAI_PROJECT",
+  "OPENAI_PROJECT_ID",
+  "AZURE_OPENAI_ENDPOINT",
+  // Google / Gemini / Antigravity / Vertex
+  "GEMINI_BASE_URL",
+  "GOOGLE_GEMINI_BASE_URL",
+  "GOOGLE_GENAI_USE_VERTEXAI",
+  // Multi-provider / OpenCode direct billing overrides
+  "OPENROUTER_BASE_URL",
+  "AWS_BEARER_TOKEN_BEDROCK",
+  "REPLICATE_API_TOKEN",
+]);
+
 function isDatabaseCredentialEnvName(key: string): boolean {
   const upper = key.toUpperCase();
   return (
@@ -48,6 +85,15 @@ function isDatabaseCredentialEnvName(key: string): boolean {
     upper.startsWith("MYSQL") ||
     upper.startsWith("MARIADB") ||
     LOSQL_URL_ENV_REGEX.test(upper)
+  );
+}
+
+function isProviderApiBillingEnvName(key: string): boolean {
+  const upper = key.toUpperCase();
+  return (
+    upper === "API_KEY" ||
+    upper.endsWith("_API_KEY") ||
+    PROVIDER_API_BILLING_ENV_NAMES.has(upper)
   );
 }
 
@@ -72,7 +118,9 @@ export function connectionEnvNames(connections: readonly ConnectionEnvSource[]):
 
 /**
  * The environment every process losql starts for a Provider gets: without database credentials,
- * and without the variables any of `connections` (the saved Connections) reads as `${NAME}`.
+ * without the variables any of `connections` (the saved Connections) reads as `${NAME}`, and
+ * without vendor API-key or API-billing overrides so spawned Provider CLIs strictly use their
+ * logged-in OAuth/subscription sessions instead of direct pay-per-token API billing.
  */
 export function sanitizeEnv(
   source: Record<string, string | undefined>,
@@ -81,7 +129,11 @@ export function sanitizeEnv(
   const referenced = connectionEnvNames(connections);
   const clean: Record<string, string | undefined> = {};
   for (const [key, value] of Object.entries(source)) {
-    if (isDatabaseCredentialEnvName(key) || referenced.has(key)) {
+    if (
+      isDatabaseCredentialEnvName(key) ||
+      isProviderApiBillingEnvName(key) ||
+      referenced.has(key)
+    ) {
       continue;
     }
     clean[key] = value;
