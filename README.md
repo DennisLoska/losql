@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite" />
   <img src="https://img.shields.io/badge/Postgres-336791?style=flat-square&logo=postgresql&logoColor=white" alt="Postgres" />
   <img src="https://img.shields.io/badge/agent-Claude%20Code%20%7C%20Codex%20%7C%20OpenCode%20%7C%20Antigravity-bb9af7?style=flat-square" alt="Agent: Claude Code, Codex, OpenCode, Antigravity" />
-  <img src="https://img.shields.io/badge/version-0.3.0-9ece6a?style=flat-square" alt="version 0.3.0" />
+  <img src="https://img.shields.io/badge/version-0.3.1-9ece6a?style=flat-square" alt="version 0.3.1" />
 </p>
 
 <p align="center">
@@ -155,7 +155,7 @@ Three steps on the first run: connect a database, choose an agent, pick a look. 
 Install the prebuilt binary for Linux (`x86_64`, `arm64`) or macOS (`x86_64`, `arm64`) from [GitHub Releases](https://github.com/DennisLoska/losql/releases):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DennisLoska/losql/v0.3.0/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/DennisLoska/losql/v0.3.1/install.sh | sh
 ```
 
 Or build from source with [Bun](https://bun.sh) (developed and tested with Bun 1.3.9):

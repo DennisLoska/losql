@@ -4,6 +4,13 @@ All notable changes to **losql** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-04
+
+### Fixed
+
+- **OAuth-only Provider CLI execution:** Strip vendor API-key (`*_API_KEY`), bearer-token (`ANTHROPIC_AUTH_TOKEN`, `AWS_BEARER_TOKEN_BEDROCK`, `REPLICATE_API_TOKEN`), custom API base-URL, and cloud-billing (`CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `GOOGLE_GENAI_USE_VERTEXAI`) environment overrides before spawning `claude`, `codex`, `opencode`, or `antigravity` so Provider CLIs strictly rely on logged-in OAuth/subscription sessions and never accidentally bill pay-per-token API rates, while preserving OAuth/session and CLI config variables (`CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `GOOGLE_CLOUD_PROJECT`).
+- **Landing page media cache busting:** Version `/media/*` references in the built landing page with content hashes so updated screenshots and recordings never serve stale assets.
+
 ## [0.3.0] - 2026-11-24
 
 ### Added

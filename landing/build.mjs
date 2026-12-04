@@ -106,7 +106,7 @@ writeFileSync(
     "- Relation Structure inspection (`S` in Schema, `space v s`, `:inspect [relation]`): Columns, Indexes, Constraints and Definition for SQLite and PostgreSQL.",
     "- First-class Omarchy live `colors.toml` theme synchronization, `:set transparent` / `ctrl+t` transparent pane mode, and 7 built-in OpenCode-format themes.",
     "- Scriptable headless CLI: `losql exec`, `losql ask`, and `losql providers --test`.",
-    "- Install prebuilt binary (Linux & macOS): `curl -fsSL https://raw.githubusercontent.com/DennisLoska/losql/v0.3.0/install.sh | sh`.",
+    "- Install prebuilt binary (Linux & macOS): `curl -fsSL https://raw.githubusercontent.com/DennisLoska/losql/v0.3.1/install.sh | sh`.",
     "",
   ].join("\n"),
 );
