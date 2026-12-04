@@ -7,6 +7,8 @@ import { spawnSync } from "node:child_process";
 import { runInNewContext } from "node:vm";
 
 const ROOT = join(import.meta.dir, "..", "..");
+const PACKAGE_VERSION = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version;
+const INSTALL_COMMAND = `curl -fsSL https://raw.githubusercontent.com/DennisLoska/losql/v${PACKAGE_VERSION}/install.sh | sh`;
 const BUILD_SCRIPT = join(ROOT, "landing", "build.mjs");
 const MEDIA_DIR = join(ROOT, "landing", "public", "media");
 // Content-hash cache busting: the first 8 hex chars of the media file's SHA-256.
@@ -321,7 +323,7 @@ describe("landing/build.mjs and page content", () => {
       ]);
       const heroInstall = hero.querySelector(".hero-install");
       expect(heroInstall.querySelector("#hero-install-command").textContent).toBe(
-        "curl -fsSL https://raw.githubusercontent.com/DennisLoska/losql/v0.3.0/install.sh | sh",
+        INSTALL_COMMAND,
       );
       expect(
         heroInstall.querySelector('[data-copy="hero-install-command"]').getAttribute("aria-label"),
@@ -357,7 +359,7 @@ describe("landing/build.mjs and page content", () => {
 
       const footer = document.getElementById("footer");
       expect(footer.querySelector(".footer-facts").textContent).toBe(
-        "Open Source · MIT · SQLite & Postgres · Single Binary · Omarchy First · v0.3.0",
+        `Open Source · MIT · SQLite & Postgres · Single Binary · Omarchy First · v${PACKAGE_VERSION}`,
       );
       expect(footer.querySelector(".footer-copy").textContent).toBe(
         "Made for the terminal. © 2026 losql contributors.",
@@ -416,9 +418,7 @@ describe("landing/build.mjs and page content", () => {
 
       const copy = document.querySelector("[data-copy]");
       const command = document.getElementById(copy.dataset.copy!).textContent;
-      expect(command).toBe(
-        "curl -fsSL https://raw.githubusercontent.com/DennisLoska/losql/v0.3.0/install.sh | sh",
-      );
+      expect(command).toBe(INSTALL_COMMAND);
       copy.click();
       await Promise.resolve();
       expect(copied).toEqual([command]);
@@ -661,12 +661,10 @@ describe("landing/build.mjs and page content", () => {
         expect(indexHtml).toContain(media);
       }
       expect(indexHtml).not.toContain(".gif");
-      expect(indexHtml).toContain(
-        "curl -fsSL https://raw.githubusercontent.com/DennisLoska/losql/v0.3.0/install.sh | sh",
-      );
+      expect(indexHtml).toContain(INSTALL_COMMAND);
       expect(indexHtml).not.toContain("git clone");
       expect(indexHtml).toContain(
-        "Open Source · MIT · SQLite &amp; Postgres · Single Binary · Omarchy First · v0.3.0",
+        `Open Source · MIT · SQLite &amp; Postgres · Single Binary · Omarchy First · v${PACKAGE_VERSION}`,
       );
 
       // Strict negative guards: no fake content, no fork/steal encouragement, no star counters, no external Google Fonts
@@ -824,7 +822,7 @@ describe("landing/build.mjs and page content", () => {
       expect(appNode).toBeDefined();
       expect(appNode?.["name"]).toBe("losql");
       expect(appNode?.["applicationCategory"]).toBe("DeveloperApplication");
-      expect(appNode?.["softwareVersion"]).toBe("0.3.0");
+      expect(appNode?.["softwareVersion"]).toBe(PACKAGE_VERSION);
       expect(appNode?.["codeRepository"]).toBe("https://github.com/DennisLoska/losql");
       expect(appNode?.["screenshot"]).toBe(`https://losql.dev${mediaUrl("hero.webp")}`);
       expect(siteNode).toBeDefined();
@@ -840,7 +838,7 @@ describe("landing/build.mjs and page content", () => {
       expect(llmsTxt).toContain("# losql");
       expect(llmsTxt).toContain("https://losql.dev/");
       expect(llmsTxt).toContain("https://github.com/DennisLoska/losql");
-      expect(llmsTxt).toContain("v0.3.0/install.sh");
+      expect(llmsTxt).toContain(`v${PACKAGE_VERSION}/install.sh`);
 
       const manifest = JSON.parse(readFileSync(join(outDir, "site.webmanifest"), "utf8")) as Record<string, unknown>;
       expect(manifest["name"]).toBe("losql");
