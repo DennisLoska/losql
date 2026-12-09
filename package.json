@@ -19,6 +19,8 @@
     "check": "bun run typecheck && bun run test",
     "build": "bun run ./build.ts",
     "landing:build": "node ./landing/build.mjs",
+    "landing:cf-build": "node ./landing/scripts/prepare-cloudflare.mjs",
+    "landing:deploy": "bun run landing:cf-build && cf deploy --prebuilt",
     "verify:tui": "bun run build && scripts/verify-tui.sh",
     "release": "bun run ./scripts/release.ts",
     "release:check": "bun run ./scripts/release.ts check",

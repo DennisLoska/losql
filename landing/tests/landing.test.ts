@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -10,6 +10,7 @@ const ROOT = join(import.meta.dir, "..", "..");
 const PACKAGE_VERSION = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version;
 const INSTALL_COMMAND = `curl -fsSL https://raw.githubusercontent.com/DennisLoska/losql/v${PACKAGE_VERSION}/install.sh | sh`;
 const BUILD_SCRIPT = join(ROOT, "landing", "build.mjs");
+const CLOUDFLARE_SCRIPT = join(ROOT, "landing", "scripts", "prepare-cloudflare.mjs");
 const MEDIA_DIR = join(ROOT, "landing", "public", "media");
 // Content-hash cache busting: the first 8 hex chars of the media file's SHA-256.
 const mediaHash = (name: string) => createHash("sha256").update(readFileSync(join(MEDIA_DIR, name))).digest("hex").slice(0, 8);
@@ -845,6 +846,153 @@ describe("landing/build.mjs and page content", () => {
       expect(manifest["theme_color"]).toBe("#000000");
     } finally {
       rmSync(outDir, { recursive: true, force: true });
+    }
+  });
+
+  test("build.mjs emits _headers with exact Cache-Control rules for all five routes", () => {
+    const outDir = mkdtempSync(join(tmpdir(), "losql-landing-headers-"));
+    try {
+      const build = spawnSync("node", [BUILD_SCRIPT], {
+        cwd: ROOT,
+        env: { ...process.env, LANDING_OUT: outDir },
+        encoding: "utf8",
+      });
+      expect(build.status).toBe(0);
+
+      const headersPath = join(outDir, "_headers");
+      expect(existsSync(headersPath)).toBe(true);
+      const headers = readFileSync(headersPath, "utf8");
+      expect(headers).toBe(
+        [
+          "/fonts/*",
+          "  Cache-Control: public, max-age=31536000, immutable",
+          "",
+          "/media/*",
+          "  Cache-Control: public, max-age=86400",
+          "",
+          "/assets/*",
+          "  Cache-Control: no-cache",
+          "",
+          "/",
+          "  Cache-Control: no-cache",
+          "",
+          "/*.html",
+          "  Cache-Control: no-cache",
+          "",
+        ].join("\n"),
+      );
+    } finally {
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  });
+
+  test("prepare-cloudflare.mjs builds a valid Build Output v1 tree with optional domains and safe path guards", () => {
+    const scriptSource = readFileSync(CLOUDFLARE_SCRIPT, "utf8");
+    const imports = [...scriptSource.matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]);
+    expect(imports.length).toBeGreaterThan(0);
+    for (const spec of imports) {
+      if (spec === undefined) throw new Error("Import is missing its module specifier");
+      expect(spec.startsWith("node:")).toBe(true);
+    }
+
+    const outDir = mkdtempSync(join(tmpdir(), "losql-cf-out-"));
+    const symlinkDir = mkdtempSync(join(tmpdir(), "losql-cf-symlink-"));
+    try {
+      // Seed a stale file to verify prepare-cloudflare cleans CLOUDFLARE_OUT before writing.
+      writeFileSync(join(outDir, "stale.txt"), "stale");
+
+      // Default run (includes domains: ["losql.dev"]) from an arbitrary cwd.
+      const defaultRun = spawnSync("node", [CLOUDFLARE_SCRIPT], {
+        cwd: tmpdir(),
+        env: { ...process.env, CLOUDFLARE_OUT: outDir },
+        encoding: "utf8",
+      });
+      expect(defaultRun.status).toBe(0);
+      expect(existsSync(join(outDir, "stale.txt"))).toBe(false);
+
+      const config = JSON.parse(readFileSync(join(outDir, "config.json"), "utf8")) as Record<string, unknown>;
+      expect(config).toEqual({
+        producer: { name: "losql", version: "1.0.0" },
+        buildContext: { isPreview: false },
+      });
+
+      const workerConfig = JSON.parse(
+        readFileSync(join(outDir, "workers", "default", "worker.config.json"), "utf8"),
+      ) as Record<string, unknown>;
+      expect(workerConfig).toEqual({
+        name: "losql",
+        compatibilityDate: "2026-12-09",
+        assets: {
+          htmlHandling: "auto-trailing-slash",
+          notFoundHandling: "404-page",
+        },
+        domains: ["losql.dev"],
+        workersDev: true,
+      });
+
+      const assetsDir = join(outDir, "workers", "default", "assets");
+      for (const asset of ["index.html", "_headers", "404.html"]) {
+        expect(existsSync(join(assetsDir, asset))).toBe(true);
+      }
+      expect(readFileSync(join(assetsDir, "_headers"), "utf8")).toContain(
+        "/fonts/*\n  Cache-Control: public, max-age=31536000, immutable",
+      );
+
+      // CLOUDFLARE_INCLUDE_DOMAINS=0 omits domains from worker.config.json.
+      const noDomainsRun = spawnSync("node", [CLOUDFLARE_SCRIPT], {
+        cwd: ROOT,
+        env: { ...process.env, CLOUDFLARE_OUT: outDir, CLOUDFLARE_INCLUDE_DOMAINS: "0" },
+        encoding: "utf8",
+      });
+      expect(noDomainsRun.status).toBe(0);
+
+      const workerConfigNoDomains = JSON.parse(
+        readFileSync(join(outDir, "workers", "default", "worker.config.json"), "utf8"),
+      ) as Record<string, unknown>;
+      expect("domains" in workerConfigNoDomains).toBe(false);
+      expect(workerConfigNoDomains).toEqual({
+        name: "losql",
+        compatibilityDate: "2026-12-09",
+        assets: {
+          htmlHandling: "auto-trailing-slash",
+          notFoundHandling: "404-page",
+        },
+        workersDev: true,
+      });
+
+      // Unsafe CLOUDFLARE_OUT paths must be rejected without deleting files.
+      const linkToLanding = join(symlinkDir, "landing-link");
+      symlinkSync(join(ROOT, "landing"), linkToLanding);
+      const nestedSymlinkOut = join(linkToLanding, "src");
+      const fileTarget = join(symlinkDir, "regular-file.txt");
+      writeFileSync(fileTarget, "keep");
+
+      const unsafePaths = [
+        ROOT,
+        dirname(ROOT),
+        join(ROOT, "src"),
+        join(ROOT, "landing"),
+        join(ROOT, "landing", "src"),
+        join(ROOT, ".git"),
+        tmpdir(),
+        linkToLanding,
+        nestedSymlinkOut,
+        fileTarget,
+      ];
+      for (const unsafePath of unsafePaths) {
+        const res = spawnSync("node", [CLOUDFLARE_SCRIPT], {
+          cwd: ROOT,
+          env: { ...process.env, CLOUDFLARE_OUT: unsafePath },
+          encoding: "utf8",
+        });
+        expect({ unsafePath, status: res.status }).not.toEqual({ unsafePath, status: 0 });
+        expect(res.stderr).toMatch(/Unsafe CLOUDFLARE_OUT/);
+      }
+      expect(readFileSync(fileTarget, "utf8")).toBe("keep");
+      expect(existsSync(join(ROOT, "landing", "src", "index.html"))).toBe(true);
+    } finally {
+      rmSync(outDir, { recursive: true, force: true });
+      rmSync(symlinkDir, { recursive: true, force: true });
     }
   });
 });
