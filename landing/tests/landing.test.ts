@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -897,6 +897,9 @@ describe("landing/build.mjs and page content", () => {
 
     const outDir = mkdtempSync(join(tmpdir(), "losql-cf-out-"));
     const symlinkDir = mkdtempSync(join(tmpdir(), "losql-cf-symlink-"));
+    const cloudflareRoot = join(ROOT, ".cloudflare");
+    const hadCloudflareRoot = existsSync(cloudflareRoot);
+    let repoCloudflareTestDir: string | null = null;
     try {
       // Seed a stale file to verify prepare-cloudflare cleans CLOUDFLARE_OUT before writing.
       writeFileSync(join(outDir, "stale.txt"), "stale");
@@ -960,6 +963,22 @@ describe("landing/build.mjs and page content", () => {
         workersDev: true,
       });
 
+      // Custom subdirectories inside .cloudflare are permitted; symlinks escaping .cloudflare into repoRoot are rejected.
+      mkdirSync(cloudflareRoot, { recursive: true });
+      repoCloudflareTestDir = mkdtempSync(join(cloudflareRoot, "test-"));
+      const repoCloudflareOut = join(repoCloudflareTestDir, "v1");
+      const repoCloudflareRun = spawnSync("node", [CLOUDFLARE_SCRIPT], {
+        cwd: ROOT,
+        env: { ...process.env, CLOUDFLARE_OUT: repoCloudflareOut },
+        encoding: "utf8",
+      });
+      expect(repoCloudflareRun.status).toBe(0);
+      expect(existsSync(join(repoCloudflareOut, "config.json"))).toBe(true);
+      expect(existsSync(join(repoCloudflareOut, "workers", "default", "assets", "index.html"))).toBe(true);
+
+      const escapingCloudflareLink = join(repoCloudflareTestDir, "escape-src");
+      symlinkSync(join(ROOT, "src"), escapingCloudflareLink);
+
       // Unsafe CLOUDFLARE_OUT paths must be rejected without deleting files.
       const linkToLanding = join(symlinkDir, "landing-link");
       symlinkSync(join(ROOT, "landing"), linkToLanding);
@@ -974,9 +993,13 @@ describe("landing/build.mjs and page content", () => {
         join(ROOT, "landing"),
         join(ROOT, "landing", "src"),
         join(ROOT, ".git"),
+        join(ROOT, ".github"),
+        join(ROOT, "readme"),
+        join(ROOT, ".cloudflare-other"),
         tmpdir(),
         linkToLanding,
         nestedSymlinkOut,
+        escapingCloudflareLink,
         fileTarget,
       ];
       for (const unsafePath of unsafePaths) {
@@ -990,9 +1013,19 @@ describe("landing/build.mjs and page content", () => {
       }
       expect(readFileSync(fileTarget, "utf8")).toBe("keep");
       expect(existsSync(join(ROOT, "landing", "src", "index.html"))).toBe(true);
+      expect(existsSync(join(ROOT, ".github", "pull_request_template.md"))).toBe(true);
+      expect(existsSync(join(ROOT, "readme", "hero.webp"))).toBe(true);
     } finally {
       rmSync(outDir, { recursive: true, force: true });
       rmSync(symlinkDir, { recursive: true, force: true });
+      if (repoCloudflareTestDir) {
+        rmSync(repoCloudflareTestDir, { recursive: true, force: true });
+      }
+      if (!hadCloudflareRoot && existsSync(cloudflareRoot)) {
+        try {
+          rmdirSync(cloudflareRoot);
+        } catch {}
+      }
     }
   });
 });

@@ -37,13 +37,13 @@ const isExistingNonDirectory =
 const output = canonical(OUT);
 const repoRoot = realpathSync(REPO_ROOT);
 const tmpRoot = realpathSync(tmpdir());
-const protectedDirs = [".git", "src", "test", "scripts", "landing", "docs", "node_modules"];
+const cloudflareRoot = path.join(repoRoot, ".cloudflare");
 
 if (
   isExistingNonDirectory ||
   within(output, repoRoot) ||
   within(output, tmpRoot) ||
-  protectedDirs.some((dir) => within(path.join(repoRoot, dir), output))
+  (within(repoRoot, output) && !within(cloudflareRoot, output))
 ) {
   throw new Error(`Unsafe CLOUDFLARE_OUT: ${OUT}`);
 }
