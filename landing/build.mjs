@@ -127,5 +127,25 @@ writeFileSync(
     2,
   ) + "\n",
 );
+writeFileSync(
+  path.join(OUT, "_headers"),
+  [
+    "/fonts/*",
+    "  Cache-Control: public, max-age=31536000, immutable",
+    "",
+    "/media/*",
+    "  Cache-Control: public, max-age=86400",
+    "",
+    "/assets/*",
+    "  Cache-Control: no-cache",
+    "",
+    "/",
+    "  Cache-Control: no-cache",
+    "",
+    "/*.html",
+    "  Cache-Control: no-cache",
+    "",
+  ].join("\n"),
+);
 console.log(`Built losql.dev → ${OUT}`);
 

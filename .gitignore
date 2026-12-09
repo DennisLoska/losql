@@ -41,3 +41,4 @@ losql
 
 # Static landing page
 landing/dist
+.cloudflare
